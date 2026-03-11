@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>麻雀記録</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #f0f2f5; font-family: sans-serif; padding-bottom: 40px; }
+        .card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        input, select { border: 1px solid #ddd; padding: 10px; border-radius: 8px; width: 100%; font-size: 16px; background: #fff; }
+        label { font-size: 11px; color: #666; font-weight: bold; margin-bottom: 2px; display: block; }
+        th, td { font-size: 12px; padding: 8px 4px; text-align: center; border-bottom: 1px solid #eee; }
+        /* 詳細モーダルのアニメーション */
+        #modal { transition: all 0.2s ease-out; }
+        .modal-open { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        .modal-closed { opacity: 0; pointer-events: none; transform: translateY(20px); }
+    </style>
+</head>
+<body class="p-4">
+
+    <h1 class="text-xl font-bold mb-4 flex items-center">🀄 麻雀成績</h1>
+    
+    <div class="grid grid-cols-4 gap-2 mb-4">
+        <div class="card p-2 text-center"><p class="text-[10px] text-gray-400 uppercase">戦数</p><p id="s-cnt" class="text-lg font-bold">0</p></div>
+        <div class="card p-2 text-center"><p class="text-[10px] text-gray-400 uppercase">平均</p><p id="s-avg" class="text-lg font-bold text-orange-500">0.00</p></div>
+        <div class="card p-2 text-center"><p class="text-[10px] text-gray-400 uppercase">1位率</p><p id="s-top" class="text-lg font-bold text-green-600">0%</p></div>
+        <div class="card p-2 text-center"><p class="text-[10px] text-gray-400 uppercase">放銃</p><p id="s-hou" class="text-lg font-bold text-red-500">0%</p></div>
+    </div>
+
+    <div class="card">
+        <h2 class="font-bold text-xs mb-2 text-gray-500">📱 アプリ別</h2>
+        <table class="w-full border-collapse">
+            <thead><tr class="bg-gray-50 text-gray-500"><th>アプリ</th><th>戦数</th><th>平均</th><th>1位率</th><th>pt</th></tr></thead>
+            <tbody id="app-stats"></tbody>
+        </table>
+    </div>
+
+    <div class="card border-t-4 border-indigo-500">
+        <h2 class="font-bold mb-3 text-indigo-600 text-sm">＋ 新規記録</h2>
+        <form id="fm" class="space-y-3">
+            <div class="flex gap-2">
+                <div class="flex-1"><label>日付</label><input type="date" id="d" required></div>
+                <div class="flex-1"><label>アプリ</label><select id="a"><option>雀魂</option><option>天鳳</option><option>Maru-Jan</option><option>MJ</option></select></div>
+            </div>
+            <div class="flex gap-2">
+                <div class="flex-1"><label>順位</label><select id="r"><option value="1">1位</option><option value="2">2位</option><option value="3">3位</option><option value="4">4位</option></select></div>
+                <div class="flex-1"><label>スコア</label><input type="number" id="sc" step="0.1" inputmode="decimal" placeholder="45.0" required></div>
+            </div>
+            <div class="flex gap-2">
+                <div class="flex-1"><label>素点</label><input type="number" id="rs" inputmode="numeric" placeholder="25000" required></div>
+                <div class="flex-1"><label>局数</label><input type="number" id="ro" inputmode="numeric" placeholder="10" required></div>
+            </div>
+            <div class="flex gap-2 bg-gray-50 p-2 rounded-lg">
+                <div class="flex-1"><label>和了</label><input type="number" id="wi" inputmode="numeric" placeholder="0"></div>
+                <div class="flex-1"><label>放銃</label><input type="number" id="de" inputmode="numeric" placeholder="0"></div>
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 text-white p-3 rounded-xl font-bold shadow-md active:bg-indigo-700">保存</button>
+        </form>
+    </div>
+
+    <h2 class="font-bold my-3 ml-1 text-gray-600">履歴 <span class="text-[10px] font-normal text-gray-400">(タップで詳細)</span></h2>
+    <div id="hist" class="space-y-2"></div>
+
+    <div id="modal-bg" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-6 hidden">
+        <div id="modal" class="bg-white w-full rounded-2xl overflow-hidden modal-closed shadow-2xl">
+            <div id="m-head" class="p-4 text-center text-white font-bold text-lg"></div>
+            <div class="p-6 space-y-4 text-center">
+                <div class="grid grid-cols-2 gap-4 border-b pb-4">
+                    <div><p class="text-xs text-gray-400">素点</p><p id="m-rs" class="text-xl font-bold"></p></div>
+                    <div><p class="text-xs text-gray-400">総局数</p><p id="m-ro" class="text-xl font-bold"></p></div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div><p class="text-xs text-gray-400">和了</p><p id="m-wi" class="font-bold"></p></div>
+                    <div><p class="text-xs text-gray-400">放銃</p><p id="m-de" class="font-bold"></p></div>
+                    <div><p class="text-xs text-gray-400">和了率</p><p id="m-wr" class="font-bold text-green-600"></p></div>
+                </div>
+                <button onclick="closeDetail()" class="w-full bg-gray-100 py-3 rounded-xl font-bold text-gray-600">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let data = JSON.parse(localStorage.getItem('mj_simple_db')) || [];
+
+        document.getElementById('fm').onsubmit = (e) => {
+            e.preventDefault();
+            const item = {
+                id: Date.now(),
+                d: document.getElementById('d').value,
+                a: document.getElementById('a').value,
+                r: parseInt(document.getElementById('r').value),
+                sc: parseFloat(document.getElementById('sc').value),
+                rs: parseInt(document.getElementById('rs').value),
+                ro: parseInt(document.getElementById('ro').value),
+                wi: parseInt(document.getElementById('wi').value || 0),
+                de: parseInt(document.getElementById('de').value || 0)
+            };
+            data.unshift(item);
+            localStorage.setItem('mj_simple_db', JSON.stringify(data));
+            render();
+            e.target.reset();
+            initDate();
+        };
+
+        function showDetail(id) {
+            const item = data.find(i => i.id === id);
+            if(!item) return;
+
+            document.getElementById('m-head').innerText = `${item.d} / ${item.a} / ${item.r}位`;
+            document.getElementById('m-head').className = `p-4 text-center text-white font-bold text-lg ${item.r===1?'bg-green-500':item.r===4?'bg-red-500':'bg-indigo-600'}`;
+            document.getElementById('m-rs').innerText = item.rs.toLocaleString() + "点";
+            document.getElementById('m-ro').innerText = item.ro + "局";
+            document.getElementById('m-wi').innerText = item.wi + "回";
+            document.getElementById('m-de').innerText = item.de + "回";
+            document.getElementById('m-wr').innerText = ((item.wi / item.ro) * 100).toFixed(1) + "%";
+
+            const bg = document.getElementById('modal-bg');
+            const m = document.getElementById('modal');
+            bg.classList.remove('hidden');
+            setTimeout(() => m.className = "bg-white w-full rounded-2xl overflow-hidden shadow-2xl modal-open", 10);
+        }
+
+        function closeDetail() {
+            const m = document.getElementById('modal');
+            m.className = "bg-white w-full rounded-2xl overflow-hidden shadow-2xl modal-closed";
+            setTimeout(() => document.getElementById('modal-bg').classList.add('hidden'), 200);
+        }
+
+        function del(e, id) {
+            e.stopPropagation();
+            if(confirm('削除しますか？')) {
+                data = data.filter(i => i.id !== id);
+                localStorage.setItem('mj_simple_db', JSON.stringify(data));
+                render();
+            }
+        }
+
+        function render() {
+            const count = data.length;
+            const avgRank = count ? (data.reduce((s, v) => s + v.r, 0) / count).toFixed(2) : "0.00";
+            const topRate = count ? ((data.filter(v => v.r === 1).length / count) * 100).toFixed(1) : "0";
+            const totalRo = data.reduce((s, v) => s + v.ro, 0);
+            const totalDe = data.reduce((s, v) => s + v.de, 0);
+            const houRate = totalRo ? ((totalDe / totalRo) * 100).toFixed(1) : "0";
+
+            document.getElementById('s-cnt').innerText = count;
+            document.getElementById('s-avg').innerText = avgRank;
+            document.getElementById('s-top').innerText = topRate + "%";
+            document.getElementById('s-hou').innerText = houRate + "%";
+
+            // アプリ別
+            const appMap = {};
+            data.forEach(i => {
+                if (!appMap[i.a]) appMap[i.a] = { c: 0, sr: 0, t: 0, ss: 0 };
+                appMap[i.a].c++; appMap[i.a].sr += i.r; appMap[i.a].ss += i.sc;
+                if (i.r === 1) appMap[i.a].t++;
+            });
+            document.getElementById('app-stats').innerHTML = Object.keys(appMap).map(n => {
+                const d = appMap[n];
+                return `<tr><td class="font-bold text-left">${n}</td><td>${d.c}</td><td>${(d.sr/d.c).toFixed(2)}</td><td>${((d.t/d.c)*100).toFixed(1)}%</td><td class="${d.ss>=0?'text-indigo-600':'text-red-500'} font-bold">${d.ss.toFixed(1)}</td></tr>`;
+            }).join('') || '<tr><td colspan="5" class="text-gray-400 py-2">No Data</td></tr>';
+
+            // 履歴
+            document.getElementById('hist').innerHTML = data.map(i => `
+                <div onclick="showDetail(${i.id})" class="card flex justify-between items-center active:bg-gray-50">
+                    <div>
+                        <div class="text-[10px] text-gray-400">${i.d} / ${i.a}</div>
+                        <div class="text-lg font-bold">${i.r}位 <span class="${i.sc>=0?'text-indigo-600':'text-red-500'} ml-2">${i.sc>0?'+':''}${i.sc}</span></div>
+                    </div>
+                    <button onclick="del(event, ${i.id})" class="text-gray-300 px-3 text-xl">×</button>
+                </div>
+            `).join('');
+        }
+
+        function initDate() { document.getElementById('d').valueAsDate = new Date(); }
+        initDate(); render();
+    </script>
+</body>
+</html>
